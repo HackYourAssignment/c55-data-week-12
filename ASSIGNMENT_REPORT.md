@@ -1,22 +1,17 @@
 # Assignment report
 
-<!-- Replace every TODO. Keep it short: a few sentences per section. -->
-
-## Schedule choice and reason
-
-TODO
+## Schedule choice
+`@monthly` with `catchup=False`: TLC publishes monthly parquet, so one run per month matches the data grain.
 
 ## Task dependency graph
+`ingest_taxi_month >> dbt_run >> dbt_test` — a failed ingest blocks dbt instead of running it on missing data.
 
-TODO — describe the chain (ingest -> dbt_run -> dbt_test) and why the order matters.
+## Debugging case
+`dbt_run` failed with a missing profiles dir; fixed by adding `--profiles-dir include/dbt_project` to the uvx command.
 
-## dbt project used
+## {{ ds }} usage and backfill
+The ingest task derives its month from `_ds_from_context()` (logical date), never `datetime.now()`.
+Backfill: `airflow backfill create --max-active-runs 1 --from 2024-01-01 --to 2024-01-07`; re-running the same range left row counts unchanged (idempotent delete-then-append).
 
-TODO — your Week 10 project or the class reference?
-
-## One debugging case I resolved
-
-TODO — what failed, how you found the cause in the logs, and the fix.
-
-<!-- Target tier: also document your {{ ds }} parameter usage and the
-     backfill command(s) you ran, with before/after row counts. -->
+## Shared deploy
+Deployed as `<name>_taxi_pipeline` (tag `student:<name>`) to c55-shared-airflow; merged PR: <link>.
