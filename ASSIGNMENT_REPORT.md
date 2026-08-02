@@ -1,31 +1,80 @@
 # Assignment report
 
-<!-- Fill in every section below. Keep it short: a few sentences each. -->
-
 ## Schedule choice and reason
 
-_Replace this section._
+The DAG uses @monthly because the NYC green-taxi source files and ingestion logic are partitioned by month. A daily schedule would unnecessarily process the same monthly file repeatedly. Normal catchup is disabled with catchup=False.
 
 ## Task dependency graph
 
-_Replace: describe ingest -> dbt_run -> dbt_test and why order matters._
+The tasks run in this strict order:
+
+ingest_taxi_month -> dbt_run -> dbt_test
+
+Ingestion must finish before dbt transforms the data, and the models must build successfully before their tests run. A failed task therefore prevents downstream tasks from processing incomplete data.
 
 ## dbt project used
 
-_Replace: your Week 10 project or the class reference?_
+I copied my Week 10 dbt project into include/dbt_project/. Airflow runs it with uvx --python 3.11 so dbt works with the Astro image.
 
 ## One debugging case I resolved
 
-_Replace: what failed, how you found the cause in the logs, and the fix._
+The shared Airflow ingestion task failed with permission denied for schema airflow_mohammedalfakih. I found the cause in the task log and reported the shared connection problem to the teacher. The shared Airflow connection was corrected, and the teacher reran the DAG. ingest_taxi_month, dbt_run, and dbt_test then completed successfully.
 
-## Parameterized runs and backfill
+## Parameterized execution
 
-_Replace: how {{ ds }} / logical date drives the partition; the exact backfill create command you ran (with --max-active-runs 1)._
+Airflow passes {{ ds }} to ingest_taxi_month. The task takes the year and month from this logical date and uses it to select the parquet URL, filter the rows, and delete and replace only that month in raw_trips. It does not use datetime.now().
 
-## Idempotency row counts (before / after re-run)
+## Backfill and idempotency
 
-_Replace: paste monthly counts before the re-run, then after. They must match._
+I ran the initial seven-month backfill with:
 
-## Shared Airflow deploy proof (if VM online)
+astro dev run backfill create \
+ --dag-id taxi_pipeline \
+ --from-date 2024-01-01 \
+ --to-date 2024-07-31 \
+ --max-active-runs 1
 
-_Replace: merged c55-shared-airflow PR URL + path to your shared-UI screenshot in this repo._
+I recorded these row counts:
+
+2024-01: 56,549
+
+2024-02: 53,571
+
+2024-03: 57,447
+
+2024-04: 56,467
+
+2024-05: 60,994
+
+2024-06: 54,735
+
+2024-07: 51,811
+
+I then reran the same range with:
+
+astro dev run backfill create \
+ --dag-id taxi_pipeline \
+ --from-date 2024-01-01 \
+ --to-date 2024-07-31 \
+ --max-active-runs 1 \
+ --reprocess-behavior completed
+
+All seven reruns succeeded. The monthly counts remained identical, proving that rerunning a partition does not create duplicate rows.
+
+## Shared Airflow deployment
+
+Merged deployment PR: https://github.com/lassebenni/c55-shared-airflow/pull/5
+
+The deployed DAG is named mohammedalfakih_taxi_pipeline and tagged student:mohammedalfakih.
+
+Evidence:
+
+- Successful shared run: `screenshots/shared-airflow-green.png`
+- Shared DAG filtered by student tag: `screenshots/shared-airflow-tag-filter.png`
+- Local successful run: `screenshots/airflow-ui.png`
+- DAG dependency graph: `screenshots/dag-graph.png`
+- Task log snippet: `screenshots/ingest-log.png`
+- Backfill evidence: `screenshots/backfill-green.png`
+- Idempotency rerun: `screenshots/backfill-rerun-green.png`
+- Row counts before rerun: `screenshots/idempotency-before.png`
+- Row counts after rerun: `screenshots/idempotency-after.png`
