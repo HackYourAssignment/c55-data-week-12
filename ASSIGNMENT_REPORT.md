@@ -4,28 +4,54 @@
 
 ## Schedule choice and reason
 
-_Replace this section._
+{{ds}}  logical date. because choosing timenow i couldnt manually trigger runs on airflow choosing a specifec past date.
 
 ## Task dependency graph
 
-_Replace: describe ingest -> dbt_run -> dbt_test and why order matters._
+ingest_taxi_month() >> dbt_run >> dbt_test
+chain matter because its linear and not exponential it follows that exact order in one line.
+
 
 ## dbt project used
-
-_Replace: your Week 10 project or the class reference?_
+Week 10 project
 
 ## One debugging case I resolved
 
-_Replace: what failed, how you found the cause in the logs, and the fix._
+placed dbt project in the wrong place and project couldnt find them.
+found out from the logs in the dbt run.
+Task failed with exceptionAirflowException: Bash command failed. The command returned a non-zero exit code 2.
 
-## Parameterized runs and backfill
 
-_Replace: how {{ ds }} / logical date drives the partition; the exact backfill create command you ran (with --max-active-runs 1)._
 
-## Idempotency row counts (before / after re-run)
+## deploy proof
+https://github.com/lassebenni/c55-shared-airflow/pull/6
+image is in images folder;
+![Shared deploy](/images/deploy.png)
 
-_Replace: paste monthly counts before the re-run, then after. They must match._
 
-## Shared Airflow deploy proof (if VM online)
 
-_Replace: merged c55-shared-airflow PR URL + path to your shared-UI screenshot in this repo._
+
+
+backfill proof ![alt text](/images/backfill.png)
+
+Row count after and before double backfill is the same.
+
+SELECT to_char(lpep_pickup_datetime, 'YYYY-MM') AS month, count(*)
+FROM airflow_bader.raw_trips
+GROUP BY 1 ORDER BY
+
+![Shared deploy](/images/rowcount.png)
+
+month  |count|
+-------+-----+
+2008-12|    2|
+2009-01|    2|
+2023-12|    4|
+2024-01|56555|
+2024-02|53578|
+2024-03|57451|
+2024-04|56472|
+2024-05|61007|
+2024-06|54736|
+2024-07|51811|
+2024-08|  125|
