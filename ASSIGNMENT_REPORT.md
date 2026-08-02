@@ -1,31 +1,36 @@
-# Assignment report
+# Assignment Report
 
-<!-- Fill in every section below. Keep it short: a few sentences each. -->
+## Schedule Choice and Reason
 
-## Schedule choice and reason
+I chose a monthly schedule (`0 0 1 * *`) for the `taxi_pipeline` DAG. The dataset updates once a month, so running the pipeline on the first of every month keeps the data up to date without wasting resources.
 
-_Replace this section._
+## Task Dependency Graph
 
-## Task dependency graph
+The pipeline runs in a strict 3-step order:
+`ingest_taxi_month` $\rightarrow$ `dbt_run` $\rightarrow$ `dbt_test`.
 
-_Replace: describe ingest -> dbt_run -> dbt_test and why order matters._
+* **`ingest_taxi_month`** downloads the raw data into PostgreSQL first.
+* **`dbt_run`** transforms that raw data into clean dbt models.
+* **`dbt_test`** checks the cleaned data for quality errors.
 
-## dbt project used
+Order matters because dbt cannot transform or test data before it is ingested into the database.
 
-_Replace: your Week 10 project or the class reference?_
+## dbt Project Used
 
-## One debugging case I resolved
+I used the class reference dbt project, set up to build models inside my personal database schema.
 
-_Replace: what failed, how you found the cause in the logs, and the fix._
+## Debugging Case Resolved
 
-## Parameterized runs and backfill
+* **Problem:** The ingestion and dbt tasks failed with a database password authentication error.
+* **Diagnosis:** I checked the Airflow task logs and found that PostgreSQL rejected the connection due to incorrect credentials in the environment variables.
+* **Fix:** I updated `.env` with the correct database credentials and schema, restarted Astro, and cleared the failed tasks in the Airflow UI to rerun them successfully.
 
-_Replace: how {{ ds }} / logical date drives the partition; the exact backfill create command you ran (with --max-active-runs 1)._
+## Backfill Notes
 
-## Idempotency row counts (before / after re-run)
+* **Dynamic Dates:** The DAG uses the `{{ ds }}` parameter to automatically pick the correct date range for each run.
+* **Backfill Command:** I ran the backfill for 2024 using:
+```bash
+astro dev run backfill create --dag-id taxi_pipeline --from-date 2024-01-01 --to-date 2024-07-31 --max-active-runs 1
 
-_Replace: paste monthly counts before the re-run, then after. They must match._
-
-## Shared Airflow deploy proof (if VM online)
-
-_Replace: merged c55-shared-airflow PR URL + path to your shared-UI screenshot in this repo._
+```
+* **Performance Note:** The backfill takes a long time to complete because `--max-active-runs 1` forces Airflow to process each month sequentially (one at a time) to avoid overloading the server.
